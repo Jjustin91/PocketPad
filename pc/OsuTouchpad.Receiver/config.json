@@ -1,0 +1,23 @@
+{
+  "port": 5005,
+  "monitor": 0,
+  "useOsuPlayfield": false,
+  "targetRect": null,
+  "area": {
+    "srcX": 0.0,
+    "srcY": 0.0,
+    "srcW": 1.0,
+    "srcH": 1.0,
+    "lockAspectRatio": false,
+    "phoneAspectRatio": null,
+    "rotationDegrees": 0,
+    "invertX": false,
+    "invertY": false
+  },
+  "filter": {
+    "enabled": false,
+    "minCutoff": 1.5,
+    "beta": 0.05,
+    "dCutoff": 1.0
+  }
+}

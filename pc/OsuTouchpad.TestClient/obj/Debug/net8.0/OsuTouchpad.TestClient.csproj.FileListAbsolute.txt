@@ -19,3 +19,4 @@ C:\Users\jonat\Documents\osu-touchpad\pc\OsuTouchpad.TestClient\obj\Debug\net8.0
 C:\Users\jonat\Documents\osu-touchpad\pc\OsuTouchpad.TestClient\obj\Debug\net8.0\OsuTouchpad.TestClient.pdb
 C:\Users\jonat\Documents\osu-touchpad\pc\OsuTouchpad.TestClient\obj\Debug\net8.0\OsuTouchpad.TestClient.genruntimeconfig.cache
 C:\Users\jonat\Documents\osu-touchpad\pc\OsuTouchpad.TestClient\obj\Debug\net8.0\ref\OsuTouchpad.TestClient.dll
+C:\Users\jonat\Documents\osu-touchpad\pc\OsuTouchpad.TestClient\obj\Debug\net8.0\OsuTouchpad.TestClient.sourcelink.json

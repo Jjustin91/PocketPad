@@ -12,3 +12,4 @@ C:\Users\jonat\Documents\osu-touchpad\pc\OsuTouchpad.Receiver\obj\Debug\net8.0\r
 C:\Users\jonat\Documents\osu-touchpad\pc\OsuTouchpad.Receiver\obj\Debug\net8.0\OsuTouchpad.Receiver.pdb
 C:\Users\jonat\Documents\osu-touchpad\pc\OsuTouchpad.Receiver\obj\Debug\net8.0\OsuTouchpad.Receiver.genruntimeconfig.cache
 C:\Users\jonat\Documents\osu-touchpad\pc\OsuTouchpad.Receiver\obj\Debug\net8.0\ref\OsuTouchpad.Receiver.dll
+C:\Users\jonat\Documents\osu-touchpad\pc\OsuTouchpad.Receiver\obj\Debug\net8.0\OsuTouchpad.Receiver.sourcelink.json

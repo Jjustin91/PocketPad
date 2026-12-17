@@ -8,7 +8,7 @@ internal static class Program
 {
     public static int Main(string[] args)
     {
-        if (!TryParseArgs(args, out int port, out bool printPackets, out bool showHelp))
+        if (!TryParseArgs(args, out int? portOverride, out string? configPathArg, out bool printPackets, out bool enableCursor, out bool showHelp))
         {
             PrintUsage();
             return 1;
@@ -20,6 +20,36 @@ internal static class Program
             return 0;
         }
 
+        string configPath = string.IsNullOrWhiteSpace(configPathArg)
+            ? ConfigLoader.ResolveDefaultConfigPath()
+            : Path.GetFullPath(configPathArg);
+
+        ReceiverConfig initialConfig;
+        try
+        {
+            initialConfig = ConfigLoader.LoadOrCreate(configPath);
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Failed to load config '{configPath}': {ex.Message}");
+            return 1;
+        }
+
+        int listenPort = portOverride ?? initialConfig.Port;
+
+        CursorOutput.EnsureDpiAware();
+        var cursorOutput = new CursorOutput();
+
+        AreaMapper initialMapper = initialConfig.CreateMapper(
+            cursorOutput.Monitors,
+            cursorOutput.PrimaryMonitor,
+            out MonitorInfo initialMonitor,
+            out bool initialMonitorFallback);
+
+        TouchCursorController? cursorController = enableCursor
+            ? new TouchCursorController(cursorOutput, initialMapper)
+            : null;
+
         var diagnostics = new ReceiverDiagnostics();
         var logQueue = printPackets ? new PacketRingBuffer(4096) : null;
 
@@ -30,20 +60,52 @@ internal static class Program
             stopSignal.Set();
         };
 
+        using var configWatcher = new ConfigWatcher(
+            configPath,
+            onReloaded: updatedConfig =>
+            {
+                cursorOutput.RefreshMetrics();
+                AreaMapper updatedMapper = updatedConfig.CreateMapper(
+                    cursorOutput.Monitors,
+                    cursorOutput.PrimaryMonitor,
+                    out MonitorInfo selectedMonitor,
+                    out bool monitorFallback);
+
+                cursorController?.UpdateMapper(updatedMapper);
+
+                Console.WriteLine($"[Config] Reloaded: {FormatMappingSummary(updatedConfig, updatedMapper, selectedMonitor)}");
+                if (monitorFallback)
+                {
+                    Console.WriteLine($"[Config] Warning: monitor index {updatedConfig.Monitor} not found; using [{selectedMonitor.Index}] {selectedMonitor.DeviceName}.");
+                }
+
+                if (portOverride is null && updatedConfig.Port != listenPort)
+                {
+                    Console.WriteLine($"[Config] Note: port changed ({listenPort} -> {updatedConfig.Port}); restart receiver to rebind.");
+                }
+            },
+            onError: message =>
+            {
+                Console.Error.WriteLine($"[Config] Reload failed (keeping previous config): {message}");
+            });
+
         using var server = new TcpServer(
-            port,
+            listenPort,
             onPacket: (in TouchPacket packet) =>
             {
+                cursorController?.HandlePacket(in packet);
                 diagnostics.Record(in packet);
                 logQueue?.TryEnqueue(in packet);
             },
             onClientConnected: endpoint =>
             {
+                cursorController?.Reset();
                 diagnostics.OnClientConnected();
                 Console.WriteLine($"[TCP] Client connected: {endpoint}");
             },
             onClientDisconnected: reason =>
             {
+                cursorController?.Reset();
                 diagnostics.OnClientDisconnected();
                 Console.WriteLine($"[TCP] Client disconnected ({reason}). Waiting for next client...");
             });
@@ -54,14 +116,34 @@ internal static class Program
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine($"Failed to start TCP receiver on 127.0.0.1:{port}: {ex.Message}");
+            Console.Error.WriteLine($"Failed to start TCP receiver on 127.0.0.1:{listenPort}: {ex.Message}");
             return 1;
         }
 
-        Console.WriteLine($"osu! Touchpad Receiver (M1) listening on {IPAddress.Loopback}:{server.BoundPort}");
+        ScreenRect vd = cursorOutput.VirtualDesktop;
+
+        Console.WriteLine($"osu! Touchpad Receiver (M4) listening on {IPAddress.Loopback}:{server.BoundPort}");
+        Console.WriteLine($"Config: {configWatcher.ConfigPath} (hot-reload active)");
+        Console.WriteLine($"Virtual desktop: ({vd.X}, {vd.Y}) {vd.Width}x{vd.Height}");
+        Console.WriteLine("Monitors:");
+        foreach (MonitorInfo mon in cursorOutput.Monitors)
+        {
+            string primaryTag = mon.IsPrimary ? " (primary)" : string.Empty;
+            Console.WriteLine($"  [{mon.Index}] {mon.DeviceName}{primaryTag}: ({mon.Bounds.X}, {mon.Bounds.Y}) {mon.Bounds.Width}x{mon.Bounds.Height}");
+        }
+
+        Console.WriteLine($"Active mapping: {FormatMappingSummary(initialConfig, initialMapper, initialMonitor)}");
+        if (initialMonitorFallback)
+        {
+            Console.WriteLine($"Warning: monitor index {initialConfig.Monitor} not found; using [{initialMonitor.Index}] {initialMonitor.DeviceName}.");
+        }
+
+        Console.WriteLine(enableCursor
+            ? "Cursor output: ENABLED (SendInput absolute virtual desktop)."
+            : "Cursor output: DISABLED (--no-cursor dry-run mode).");
         Console.WriteLine(printPackets
-            ? "Mode: printing every packet + 1 Hz stats (pass --stats-only to suppress per-packet lines)."
-            : "Mode: 1 Hz stats only.");
+            ? "Logging: every packet + 1 Hz stats."
+            : "Logging: 1 Hz stats (pass --print-packets to log every packet).");
         Console.WriteLine("Press Ctrl+C to stop.");
 
         long lastStatsTicks = Stopwatch.GetTimestamp();
@@ -107,6 +189,20 @@ internal static class Program
         return 0;
     }
 
+    private static string FormatMappingSummary(ReceiverConfig config, AreaMapper mapper, MonitorInfo monitor)
+    {
+        ScreenRect t = mapper.TargetRect;
+        string targetMode = config.TargetRect is not null
+            ? "custom"
+            : config.UseOsuPlayfield
+                ? $"osuPlayfield on mon[{monitor.Index}]"
+                : $"mon[{monitor.Index}]";
+
+        return string.Create(
+            CultureInfo.InvariantCulture,
+            $"src=({mapper.EffectiveSrcX:F3},{mapper.EffectiveSrcY:F3} {mapper.EffectiveSrcW:F3}x{mapper.EffectiveSrcH:F3}) -> {targetMode} ({t.X},{t.Y} {t.Width}x{t.Height}) | rot={mapper.RotationDegrees}deg | lockAspect={config.Area.LockAspectRatio} | invX={mapper.InvertX} invY={mapper.InvertY}");
+    }
+
     private static bool DrainLogQueue(PacketRingBuffer? queue)
     {
         if (queue is null)
@@ -149,10 +245,18 @@ internal static class Program
             $"[Stats] {packetsPerSec,6:F1} pkt/s | gap {gapSummary} | last={snapshot.LastPacket.Type} ({snapshot.LastPacket.X}, {snapshot.LastPacket.Y}) [{snapshot.LastPacket.NormalizedX:F3}, {snapshot.LastPacket.NormalizedY:F3}] | total={snapshot.TotalPackets}{droppedSuffix}"));
     }
 
-    private static bool TryParseArgs(string[] args, out int port, out bool printPackets, out bool showHelp)
+    private static bool TryParseArgs(
+        string[] args,
+        out int? portOverride,
+        out string? configPath,
+        out bool printPackets,
+        out bool enableCursor,
+        out bool showHelp)
     {
-        port = TcpServer.DefaultPort;
-        printPackets = true;
+        portOverride = null;
+        configPath = null;
+        printPackets = false;
+        enableCursor = true;
         showHelp = false;
 
         for (int i = 0; i < args.Length; i++)
@@ -164,20 +268,45 @@ internal static class Program
                 return true;
             }
 
+            if (arg is "-v" or "--print-packets")
+            {
+                printPackets = true;
+                continue;
+            }
+
             if (arg is "-q" or "--stats-only")
             {
                 printPackets = false;
                 continue;
             }
 
+            if (arg == "--no-cursor")
+            {
+                enableCursor = false;
+                continue;
+            }
+
+            if (arg is "-c" or "--config")
+            {
+                if (i + 1 >= args.Length || string.IsNullOrWhiteSpace(args[i + 1]))
+                {
+                    Console.Error.WriteLine("Missing value for --config.");
+                    return false;
+                }
+
+                configPath = args[++i];
+                continue;
+            }
+
             if (arg is "-p" or "--port")
             {
-                if (i + 1 >= args.Length || !int.TryParse(args[++i], NumberStyles.Integer, CultureInfo.InvariantCulture, out port) || port is < 1 or > 65535)
+                if (i + 1 >= args.Length || !int.TryParse(args[++i], NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsedPort) || parsedPort is < 1 or > 65535)
                 {
                     Console.Error.WriteLine("Invalid value for --port (expected 1..65535).");
                     return false;
                 }
 
+                portOverride = parsedPort;
                 continue;
             }
 
@@ -190,10 +319,13 @@ internal static class Program
 
     private static void PrintUsage()
     {
-        Console.WriteLine("Usage: OsuTouchpad.Receiver [--port <1..65535>] [--stats-only]");
-        Console.WriteLine("  -p, --port <port>   TCP port on 127.0.0.1 to listen on (default: 5005)");
-        Console.WriteLine("  -q, --stats-only    Print only 1 Hz diagnostics instead of every packet");
-        Console.WriteLine("  -h, --help          Show this help");
+        Console.WriteLine("Usage: OsuTouchpad.Receiver [--config <path>] [--port <1..65535>] [--print-packets] [--no-cursor]");
+        Console.WriteLine("  -c, --config <path>   Path to config.json (default: ./config.json or pc/OsuTouchpad.Receiver/config.json)");
+        Console.WriteLine("  -p, --port <port>     Override TCP port from config.json (1..65535)");
+        Console.WriteLine("  -v, --print-packets   Print every received packet in addition to 1 Hz stats");
+        Console.WriteLine("  -q, --stats-only      Print only 1 Hz diagnostics (default)");
+        Console.WriteLine("      --no-cursor       Disable SendInput cursor movement (dry-run)");
+        Console.WriteLine("  -h, --help            Show this help");
     }
 }
 

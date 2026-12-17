@@ -1,0 +1,401 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace OsuTouchpad.Receiver;
+
+public sealed class ReceiverConfig
+{
+    public int Port { get; set; } = TcpServer.DefaultPort;
+    public int Monitor { get; set; } = 0;
+    public bool UseOsuPlayfield { get; set; } = false;
+    public TargetRectConfig? TargetRect { get; set; }
+    public AreaConfig Area { get; set; } = new();
+    public FilterConfig Filter { get; set; } = new();
+
+    public void Validate()
+    {
+        if (Port is < 1 or > 65535)
+        {
+            throw new InvalidDataException($"config.port must be between 1 and 65535 (got {Port}).");
+        }
+
+        if (Monitor < 0)
+        {
+            throw new InvalidDataException($"config.monitor must be >= 0 (got {Monitor}).");
+        }
+
+        if (TargetRect is not null && (TargetRect.Width <= 0 || TargetRect.Height <= 0))
+        {
+            throw new InvalidDataException(
+                $"config.targetRect width and height must be positive (got {TargetRect.Width}x{TargetRect.Height}).");
+        }
+
+        Area ??= new AreaConfig();
+        Filter ??= new FilterConfig();
+
+        if (!double.IsFinite(Area.SrcX) || !double.IsFinite(Area.SrcY) ||
+            !double.IsFinite(Area.SrcW) || !double.IsFinite(Area.SrcH))
+        {
+            throw new InvalidDataException("config.area srcX/srcY/srcW/srcH must be finite numbers.");
+        }
+
+        if (Area.SrcX is < 0.0 or > 1.0 || Area.SrcY is < 0.0 or > 1.0)
+        {
+            throw new InvalidDataException(
+                $"config.area srcX and srcY must be within 0..1 (got srcX={Area.SrcX}, srcY={Area.SrcY}).");
+        }
+
+        if (Area.SrcW is <= 0.0 or > 1.0 || Area.SrcH is <= 0.0 or > 1.0)
+        {
+            throw new InvalidDataException(
+                $"config.area srcW and srcH must be within (0, 1] (got srcW={Area.SrcW}, srcH={Area.SrcH}).");
+        }
+
+        if (Area.SrcX + Area.SrcW > 1.000001 || Area.SrcY + Area.SrcH > 1.000001)
+        {
+            throw new InvalidDataException(
+                $"config.area exceeds normalized 0..1 bounds (srcX+srcW={Area.SrcX + Area.SrcW:F3}, srcY+srcH={Area.SrcY + Area.SrcH:F3}).");
+        }
+
+        if (Area.RotationDegrees is not (0 or 90 or 180 or 270))
+        {
+            throw new InvalidDataException(
+                $"config.area.rotationDegrees must be 0, 90, 180, or 270 (got {Area.RotationDegrees}).");
+        }
+
+        if (Area.PhoneAspectRatio is not null &&
+            (!double.IsFinite(Area.PhoneAspectRatio.Value) || Area.PhoneAspectRatio.Value <= 0.0))
+        {
+            throw new InvalidDataException(
+                $"config.area.phoneAspectRatio must be positive when set (got {Area.PhoneAspectRatio}).");
+        }
+
+        if (!double.IsFinite(Filter.MinCutoff) || Filter.MinCutoff <= 0.0 ||
+            !double.IsFinite(Filter.DCutoff) || Filter.DCutoff <= 0.0 ||
+            !double.IsFinite(Filter.Beta) || Filter.Beta < 0.0)
+        {
+            throw new InvalidDataException("config.filter requires minCutoff > 0, dCutoff > 0, and beta >= 0.");
+        }
+    }
+
+    public ScreenRect ResolveTargetRect(
+        IReadOnlyList<MonitorInfo> monitors,
+        ScreenRect fallbackPrimary,
+        out MonitorInfo selectedMonitor,
+        out bool monitorFallbackUsed)
+    {
+        monitorFallbackUsed = false;
+
+        if (monitors.Count > 0)
+        {
+            if (Monitor >= 0 && Monitor < monitors.Count)
+            {
+                selectedMonitor = monitors[Monitor];
+            }
+            else
+            {
+                selectedMonitor = monitors[0];
+                monitorFallbackUsed = true;
+            }
+        }
+        else
+        {
+            selectedMonitor = new MonitorInfo(0, "PRIMARY", fallbackPrimary, IsPrimary: true);
+            monitorFallbackUsed = Monitor != 0;
+        }
+
+        if (TargetRect is not null)
+        {
+            return new ScreenRect(TargetRect.X, TargetRect.Y, TargetRect.Width, TargetRect.Height);
+        }
+
+        if (UseOsuPlayfield)
+        {
+            return AreaMapper.ComputeOsuPlayfieldRect(selectedMonitor.Bounds);
+        }
+
+        return selectedMonitor.Bounds;
+    }
+
+    public AreaMapper CreateMapper(
+        IReadOnlyList<MonitorInfo> monitors,
+        ScreenRect fallbackPrimary,
+        out MonitorInfo selectedMonitor,
+        out bool monitorFallbackUsed)
+    {
+        ScreenRect targetRect = ResolveTargetRect(monitors, fallbackPrimary, out selectedMonitor, out monitorFallbackUsed);
+
+        double? defaultPhoneAspect = selectedMonitor.Bounds.Width > 0 && selectedMonitor.Bounds.Height > 0
+            ? (double)selectedMonitor.Bounds.Width / selectedMonitor.Bounds.Height
+            : null;
+
+        var options = new AreaMappingOptions(
+            SrcX: Area.SrcX,
+            SrcY: Area.SrcY,
+            SrcW: Area.SrcW,
+            SrcH: Area.SrcH,
+            LockAspectRatio: Area.LockAspectRatio,
+            PhoneAspectRatio: Area.PhoneAspectRatio,
+            RotationDegrees: Area.RotationDegrees,
+            InvertX: Area.InvertX,
+            InvertY: Area.InvertY);
+
+        return new AreaMapper(options, targetRect, defaultPhoneAspect);
+    }
+}
+
+public sealed class TargetRectConfig
+{
+    public int X { get; set; }
+    public int Y { get; set; }
+    public int Width { get; set; }
+    public int Height { get; set; }
+}
+
+public sealed class AreaConfig
+{
+    public double SrcX { get; set; } = 0.0;
+    public double SrcY { get; set; } = 0.0;
+    public double SrcW { get; set; } = 1.0;
+    public double SrcH { get; set; } = 1.0;
+    public bool LockAspectRatio { get; set; } = false;
+    public double? PhoneAspectRatio { get; set; }
+    public int RotationDegrees { get; set; } = 0;
+    public bool InvertX { get; set; } = false;
+    public bool InvertY { get; set; } = false;
+}
+
+public sealed class FilterConfig
+{
+    public bool Enabled { get; set; } = false;
+    public double MinCutoff { get; set; } = 1.5;
+    public double Beta { get; set; } = 0.05;
+    public double DCutoff { get; set; } = 1.0;
+}
+
+public static class ConfigLoader
+{
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        PropertyNameCaseInsensitive = true,
+        ReadCommentHandling = JsonCommentHandling.Skip,
+        AllowTrailingCommas = true,
+        WriteIndented = true,
+        DefaultIgnoreCondition = JsonIgnoreCondition.Never,
+    };
+
+    public static string ResolveDefaultConfigPath()
+    {
+        string cwd = Directory.GetCurrentDirectory();
+        string cwdConfig = Path.Combine(cwd, "config.json");
+        if (File.Exists(cwdConfig))
+        {
+            return Path.GetFullPath(cwdConfig);
+        }
+
+        string projectConfig = Path.Combine(cwd, "pc", "OsuTouchpad.Receiver", "config.json");
+        if (File.Exists(projectConfig))
+        {
+            return Path.GetFullPath(projectConfig);
+        }
+
+        return Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "config.json"));
+    }
+
+    public static ReceiverConfig LoadOrCreate(string path)
+    {
+        string fullPath = Path.GetFullPath(path);
+        if (!File.Exists(fullPath))
+        {
+            var defaultConfig = new ReceiverConfig();
+            Save(fullPath, defaultConfig);
+            return defaultConfig;
+        }
+
+        return Load(fullPath);
+    }
+
+    public static ReceiverConfig Load(string path)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        ReceiverConfig? config = JsonSerializer.Deserialize<ReceiverConfig>(stream, JsonOptions);
+        if (config is null)
+        {
+            throw new InvalidDataException("Config file deserialized to null.");
+        }
+
+        config.Validate();
+        return config;
+    }
+
+    public static ReceiverConfig ParseJson(string json)
+    {
+        ReceiverConfig? config = JsonSerializer.Deserialize<ReceiverConfig>(json, JsonOptions);
+        if (config is null)
+        {
+            throw new InvalidDataException("Config JSON deserialized to null.");
+        }
+
+        config.Validate();
+        return config;
+    }
+
+    public static void Save(string path, ReceiverConfig config)
+    {
+        string? directory = Path.GetDirectoryName(path);
+        if (!string.IsNullOrEmpty(directory))
+        {
+            Directory.CreateDirectory(directory);
+        }
+
+        string json = JsonSerializer.Serialize(config, JsonOptions);
+        File.WriteAllText(path, json + Environment.NewLine);
+    }
+}
+
+/// <summary>
+/// Watches config.json for changes (including atomic editor temp-file renames), debounces
+/// rapid write bursts, retries briefly if locked, and invokes callbacks with validated configs.
+/// </summary>
+public sealed class ConfigWatcher : IDisposable
+{
+    private readonly string _fullPath;
+    private readonly Action<ReceiverConfig> _onReloaded;
+    private readonly Action<string> _onError;
+    private readonly int _debounceMs;
+    private readonly FileSystemWatcher _watcher;
+    private readonly Timer _debounceTimer;
+    private readonly object _reloadLock = new();
+    private bool _disposed;
+
+    public ConfigWatcher(
+        string configPath,
+        Action<ReceiverConfig> onReloaded,
+        Action<string> onError,
+        int debounceMs = 150)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(configPath);
+        ArgumentNullException.ThrowIfNull(onReloaded);
+        ArgumentNullException.ThrowIfNull(onError);
+
+        _fullPath = Path.GetFullPath(configPath);
+        _onReloaded = onReloaded;
+        _onError = onError;
+        _debounceMs = Math.Max(10, debounceMs);
+
+        string directory = Path.GetDirectoryName(_fullPath)
+            ?? throw new ArgumentException("Config path must include a directory.", nameof(configPath));
+        Directory.CreateDirectory(directory);
+
+        _debounceTimer = new Timer(_ => ReloadNow(), null, Timeout.Infinite, Timeout.Infinite);
+
+        _watcher = new FileSystemWatcher(directory)
+        {
+            NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.Size | NotifyFilters.CreationTime,
+            IncludeSubdirectories = false,
+            EnableRaisingEvents = true,
+        };
+
+        _watcher.Changed += OnFileSystemEvent;
+        _watcher.Created += OnFileSystemEvent;
+        _watcher.Renamed += OnRenamedEvent;
+    }
+
+    public string ConfigPath => _fullPath;
+
+    public void Dispose()
+    {
+        lock (_reloadLock)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
+            _watcher.EnableRaisingEvents = false;
+            _watcher.Dispose();
+            _debounceTimer.Dispose();
+        }
+    }
+
+    private void OnFileSystemEvent(object sender, FileSystemEventArgs e)
+    {
+        if (PathsMatch(e.FullPath))
+        {
+            ScheduleReload();
+        }
+    }
+
+    private void OnRenamedEvent(object sender, RenamedEventArgs e)
+    {
+        if (PathsMatch(e.FullPath) || PathsMatch(e.OldFullPath))
+        {
+            ScheduleReload();
+        }
+    }
+
+    private bool PathsMatch(string? candidate)
+    {
+        if (string.IsNullOrEmpty(candidate))
+        {
+            return false;
+        }
+
+        StringComparison comparison = OperatingSystem.IsWindows()
+            ? StringComparison.OrdinalIgnoreCase
+            : StringComparison.Ordinal;
+        return string.Equals(Path.GetFullPath(candidate), _fullPath, comparison);
+    }
+
+    private void ScheduleReload()
+    {
+        lock (_reloadLock)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _debounceTimer.Change(_debounceMs, Timeout.Infinite);
+        }
+    }
+
+    private void ReloadNow()
+    {
+        lock (_reloadLock)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            Exception? lastException = null;
+            for (int attempt = 0; attempt < 5; attempt++)
+            {
+                try
+                {
+                    ReceiverConfig config = ConfigLoader.Load(_fullPath);
+                    _onReloaded(config);
+                    return;
+                }
+                catch (IOException ex)
+                {
+                    lastException = ex;
+                    Thread.Sleep(50);
+                }
+                catch (Exception ex)
+                {
+                    _onError(ex.Message);
+                    return;
+                }
+            }
+
+            if (lastException is not null)
+            {
+                _onError(lastException.Message);
+            }
+        }
+    }
+}
