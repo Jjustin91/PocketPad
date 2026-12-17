@@ -33,34 +33,57 @@ public sealed class ReceiverConfig
         Area ??= new AreaConfig();
         Filter ??= new FilterConfig();
 
-        if (!double.IsFinite(Area.SrcX) || !double.IsFinite(Area.SrcY) ||
-            !double.IsFinite(Area.SrcW) || !double.IsFinite(Area.SrcH))
+        if (!double.IsFinite(Area.RotationDegrees))
         {
-            throw new InvalidDataException("config.area srcX/srcY/srcW/srcH must be finite numbers.");
+            throw new InvalidDataException($"config.area.rotationDegrees must be finite (got {Area.RotationDegrees}).");
         }
 
-        if (Area.SrcX is < 0.0 or > 1.0 || Area.SrcY is < 0.0 or > 1.0)
+        if (!double.IsFinite(Area.PhoneWidthMm) || Area.PhoneWidthMm <= 0.0 ||
+            !double.IsFinite(Area.PhoneHeightMm) || Area.PhoneHeightMm <= 0.0)
         {
             throw new InvalidDataException(
-                $"config.area srcX and srcY must be within 0..1 (got srcX={Area.SrcX}, srcY={Area.SrcY}).");
+                $"config.area phoneWidthMm and phoneHeightMm must be positive (got {Area.PhoneWidthMm}x{Area.PhoneHeightMm}).");
         }
 
-        if (Area.SrcW is <= 0.0 or > 1.0 || Area.SrcH is <= 0.0 or > 1.0)
+        if (Area.UseMm)
         {
-            throw new InvalidDataException(
-                $"config.area srcW and srcH must be within (0, 1] (got srcW={Area.SrcW}, srcH={Area.SrcH}).");
-        }
+            if (!double.IsFinite(Area.WidthMm) || Area.WidthMm <= 0.0 ||
+                !double.IsFinite(Area.HeightMm) || Area.HeightMm <= 0.0)
+            {
+                throw new InvalidDataException(
+                    $"config.area widthMm and heightMm must be positive (got {Area.WidthMm}x{Area.HeightMm}).");
+            }
 
-        if (Area.SrcX + Area.SrcW > 1.000001 || Area.SrcY + Area.SrcH > 1.000001)
-        {
-            throw new InvalidDataException(
-                $"config.area exceeds normalized 0..1 bounds (srcX+srcW={Area.SrcX + Area.SrcW:F3}, srcY+srcH={Area.SrcY + Area.SrcH:F3}).");
+            if (!double.IsFinite(Area.CenterXMm) || !double.IsFinite(Area.CenterYMm))
+            {
+                throw new InvalidDataException("config.area centerXMm and centerYMm must be finite numbers.");
+            }
         }
-
-        if (Area.RotationDegrees is not (0 or 90 or 180 or 270))
+        else
         {
-            throw new InvalidDataException(
-                $"config.area.rotationDegrees must be 0, 90, 180, or 270 (got {Area.RotationDegrees}).");
+            if (!double.IsFinite(Area.SrcX) || !double.IsFinite(Area.SrcY) ||
+                !double.IsFinite(Area.SrcW) || !double.IsFinite(Area.SrcH))
+            {
+                throw new InvalidDataException("config.area srcX/srcY/srcW/srcH must be finite numbers.");
+            }
+
+            if (Area.SrcX is < 0.0 or > 1.0 || Area.SrcY is < 0.0 or > 1.0)
+            {
+                throw new InvalidDataException(
+                    $"config.area srcX and srcY must be within 0..1 (got srcX={Area.SrcX}, srcY={Area.SrcY}).");
+            }
+
+            if (Area.SrcW is <= 0.0 or > 1.0 || Area.SrcH is <= 0.0 or > 1.0)
+            {
+                throw new InvalidDataException(
+                    $"config.area srcW and srcH must be within (0, 1] (got srcW={Area.SrcW}, srcH={Area.SrcH}).");
+            }
+
+            if (Area.SrcX + Area.SrcW > 1.000001 || Area.SrcY + Area.SrcH > 1.000001)
+            {
+                throw new InvalidDataException(
+                    $"config.area exceeds normalized 0..1 bounds (srcX+srcW={Area.SrcX + Area.SrcW:F3}, srcY+srcH={Area.SrcY + Area.SrcH:F3}).");
+            }
         }
 
         if (Area.PhoneAspectRatio is not null &&
@@ -138,7 +161,14 @@ public sealed class ReceiverConfig
             PhoneAspectRatio: Area.PhoneAspectRatio,
             RotationDegrees: Area.RotationDegrees,
             InvertX: Area.InvertX,
-            InvertY: Area.InvertY);
+            InvertY: Area.InvertY,
+            UseMm: Area.UseMm,
+            PhoneWidthMm: Area.PhoneWidthMm,
+            PhoneHeightMm: Area.PhoneHeightMm,
+            WidthMm: Area.WidthMm,
+            HeightMm: Area.HeightMm,
+            CenterXMm: Area.CenterXMm,
+            CenterYMm: Area.CenterYMm);
 
         return new AreaMapper(options, targetRect, defaultPhoneAspect);
     }
@@ -165,13 +195,21 @@ public sealed class TargetRectConfig
 
 public sealed class AreaConfig
 {
+    public bool UseMm { get; set; } = false;
+    public double PhoneWidthMm { get; set; } = 155.0;
+    public double PhoneHeightMm { get; set; } = 70.0;
+    public double WidthMm { get; set; } = 155.0;
+    public double HeightMm { get; set; } = 70.0;
+    public double CenterXMm { get; set; } = 77.5;
+    public double CenterYMm { get; set; } = 35.0;
+
     public double SrcX { get; set; } = 0.0;
     public double SrcY { get; set; } = 0.0;
     public double SrcW { get; set; } = 1.0;
     public double SrcH { get; set; } = 1.0;
     public bool LockAspectRatio { get; set; } = false;
     public double? PhoneAspectRatio { get; set; }
-    public int RotationDegrees { get; set; } = 0;
+    public double RotationDegrees { get; set; } = 0.0;
     public bool InvertX { get; set; } = false;
     public bool InvertY { get; set; } = false;
 }
@@ -209,6 +247,26 @@ public static class ConfigLoader
         if (File.Exists(projectConfig))
         {
             return Path.GetFullPath(projectConfig);
+        }
+
+        // Also walk up from AppContext.BaseDirectory so launching Settings/Receiver binaries directly
+        // still finds the shared pc/OsuTouchpad.Receiver/config.json.
+        DirectoryInfo? dir = new DirectoryInfo(AppContext.BaseDirectory);
+        for (int i = 0; i < 6 && dir is not null; i++)
+        {
+            string candidateA = Path.Combine(dir.FullName, "OsuTouchpad.Receiver", "config.json");
+            if (File.Exists(candidateA))
+            {
+                return Path.GetFullPath(candidateA);
+            }
+
+            string candidateB = Path.Combine(dir.FullName, "pc", "OsuTouchpad.Receiver", "config.json");
+            if (File.Exists(candidateB))
+            {
+                return Path.GetFullPath(candidateB);
+            }
+
+            dir = dir.Parent;
         }
 
         return Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "config.json"));
@@ -254,6 +312,8 @@ public static class ConfigLoader
 
     public static void Save(string path, ReceiverConfig config)
     {
+        config.Validate();
+
         string? directory = Path.GetDirectoryName(path);
         if (!string.IsNullOrEmpty(directory))
         {

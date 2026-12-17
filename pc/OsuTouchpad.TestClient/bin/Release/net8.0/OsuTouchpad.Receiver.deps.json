@@ -1,0 +1,23 @@
+{
+  "runtimeTarget": {
+    "name": ".NETCoreApp,Version=v8.0",
+    "signature": ""
+  },
+  "compilationOptions": {},
+  "targets": {
+    ".NETCoreApp,Version=v8.0": {
+      "OsuTouchpad.Receiver/1.0.0": {
+        "runtime": {
+          "OsuTouchpad.Receiver.dll": {}
+        }
+      }
+    }
+  },
+  "libraries": {
+    "OsuTouchpad.Receiver/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    }
+  }
+}

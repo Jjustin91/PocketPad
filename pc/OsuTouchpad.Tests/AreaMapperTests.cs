@@ -53,23 +53,24 @@ public sealed class AreaMapperTests
     }
 
     [Theory]
-    // Top-left phone touch (0, 0) under 0 / 90 / 180 / 270 deg clockwise rotation
-    [InlineData(0, 0.0, 0.0, 0.0, 0.0)]
-    [InlineData(90, 0.0, 0.0, 1000.0, 0.0)]
-    [InlineData(180, 0.0, 0.0, 1000.0, 1000.0)]
-    [InlineData(270, 0.0, 0.0, 0.0, 1000.0)]
-    // Top-right phone touch (1, 0) under 0 / 90 / 180 / 270 deg clockwise rotation
-    [InlineData(0, 1.0, 0.0, 1000.0, 0.0)]
-    [InlineData(90, 1.0, 0.0, 1000.0, 1000.0)]
-    [InlineData(180, 1.0, 0.0, 0.0, 1000.0)]
-    [InlineData(270, 1.0, 0.0, 0.0, 0.0)]
-    // Bottom-right phone touch (1, 1) under 0 / 90 / 180 / 270 deg clockwise rotation
-    [InlineData(0, 1.0, 1.0, 1000.0, 1000.0)]
-    [InlineData(90, 1.0, 1.0, 0.0, 1000.0)]
-    [InlineData(180, 1.0, 1.0, 0.0, 0.0)]
-    [InlineData(270, 1.0, 1.0, 1000.0, 0.0)]
-    public void Map_Rotations_MapCornersClockwiseCorrectly(
-        int rotationDegrees,
+    // OpenTabletDriver convention: area rectangle rotates clockwise by RotationDegrees on the tablet.
+    // Top-left tablet touch (0, 0):
+    [InlineData(0.0, 0.0, 0.0, 0.0, 0.0)]
+    [InlineData(90.0, 0.0, 0.0, 0.0, 1000.0)]
+    [InlineData(180.0, 0.0, 0.0, 1000.0, 1000.0)]
+    [InlineData(270.0, 0.0, 0.0, 1000.0, 0.0)]
+    // Top-right tablet touch (1, 0):
+    [InlineData(0.0, 1.0, 0.0, 1000.0, 0.0)]
+    [InlineData(90.0, 1.0, 0.0, 0.0, 0.0)]
+    [InlineData(180.0, 1.0, 0.0, 0.0, 1000.0)]
+    [InlineData(270.0, 1.0, 0.0, 1000.0, 1000.0)]
+    // Bottom-right tablet touch (1, 1):
+    [InlineData(0.0, 1.0, 1.0, 1000.0, 1000.0)]
+    [InlineData(90.0, 1.0, 1.0, 1000.0, 0.0)]
+    [InlineData(180.0, 1.0, 1.0, 0.0, 0.0)]
+    [InlineData(270.0, 1.0, 1.0, 0.0, 1000.0)]
+    public void Map_CardinalRotations_FollowOpenTabletDriverClockwiseAreaConvention(
+        double rotationDegrees,
         double rawX,
         double rawY,
         double expectedX,
@@ -83,6 +84,87 @@ public sealed class AreaMapperTests
 
         Assert.Equal(expectedX, actualX, precision: 4);
         Assert.Equal(expectedY, actualY, precision: 4);
+    }
+
+    [Theory]
+    [InlineData(15.0)]
+    [InlineData(37.5)]
+    [InlineData(135.0)]
+    [InlineData(315.0)]
+    [InlineData(-20.0)]
+    public void Map_PhysicalMmWithArbitraryRotation_MapsTiltedAxesExactly(double rotationDegrees)
+    {
+        // 80 x 45 mm active area centered on a 155 x 70 mm phone, tilted by rotationDegrees clockwise.
+        const double phoneW = 155.0;
+        const double phoneH = 70.0;
+        const double centerX = 77.5;
+        const double centerY = 35.0;
+        const double areaW = 80.0;
+        const double areaH = 45.0;
+
+        var options = new AreaMappingOptions(
+            UseMm: true,
+            PhoneWidthMm: phoneW,
+            PhoneHeightMm: phoneH,
+            WidthMm: areaW,
+            HeightMm: areaH,
+            CenterXMm: centerX,
+            CenterYMm: centerY,
+            RotationDegrees: rotationDegrees);
+
+        var mapper = new AreaMapper(options, FullHd);
+
+        double rad = rotationDegrees * (Math.PI / 180.0);
+        double cos = Math.Cos(rad);
+        double sin = Math.Sin(rad);
+
+        // Local right-center (+areaW/2, 0) in phone mm -> must hit exact PC right-center (1919, 539.5)
+        double rightMmX = centerX + (areaW * 0.5) * cos;
+        double rightMmY = centerY + (areaW * 0.5) * sin;
+        mapper.Map(rightMmX / phoneW, rightMmY / phoneH, out double rx, out double ry);
+        Assert.Equal(1919.0, rx, precision: 3);
+        Assert.Equal(539.5, ry, precision: 3);
+
+        // Local top-center (0, -areaH/2) in phone mm -> must hit exact PC top-center (959.5, 0)
+        double topMmX = centerX + (areaH * 0.5) * sin;
+        double topMmY = centerY - (areaH * 0.5) * cos;
+        mapper.Map(topMmX / phoneW, topMmY / phoneH, out double tx, out double ty);
+        Assert.Equal(959.5, tx, precision: 3);
+        Assert.Equal(0.0, ty, precision: 3);
+
+        // Local top-left (-areaW/2, -areaH/2) -> must hit exact PC top-left (0, 0)
+        double tlMmX = centerX - (areaW * 0.5) * cos + (areaH * 0.5) * sin;
+        double tlMmY = centerY - (areaW * 0.5) * sin - (areaH * 0.5) * cos;
+        mapper.Map(tlMmX / phoneW, tlMmY / phoneH, out double tlx, out double tly);
+        Assert.Equal(0.0, tlx, precision: 3);
+        Assert.Equal(0.0, tly, precision: 3);
+    }
+
+    [Fact]
+    public void Map_PhysicalMm_LockAspectRatioShrinksExcessDimension()
+    {
+        // 100 x 45 mm on 16:9 monitor with lockAspectRatio=true -> shrinks width to 80 x 45 mm centered
+        var options = new AreaMappingOptions(
+            UseMm: true,
+            PhoneWidthMm: 155.0,
+            PhoneHeightMm: 70.0,
+            WidthMm: 100.0,
+            HeightMm: 45.0,
+            CenterXMm: 77.5,
+            CenterYMm: 35.0,
+            LockAspectRatio: true);
+
+        var mapper = new AreaMapper(options, FullHd);
+
+        Assert.Equal(80.0, mapper.EffectiveWidth, precision: 4);
+        Assert.Equal(45.0, mapper.EffectiveHeight, precision: 4);
+
+        // Left edge of 80mm centered at 77.5 is 37.5 mm -> pixel 0; right edge 117.5 mm -> pixel 1919.
+        mapper.Map(37.5 / 155.0, 35.0 / 70.0, out double leftX, out double midY);
+        mapper.Map(117.5 / 155.0, 35.0 / 70.0, out double rightX, out _);
+        Assert.Equal(0.0, leftX, precision: 3);
+        Assert.Equal(539.5, midY, precision: 3);
+        Assert.Equal(1919.0, rightX, precision: 3);
     }
 
     [Fact]
@@ -120,7 +202,6 @@ public sealed class AreaMapperTests
         Assert.Equal(0.80, mapper.EffectiveSrcW, precision: 4);
         Assert.Equal(1.00, mapper.EffectiveSrcH, precision: 4);
 
-        // Edge at x=0.10 maps to pixel 0; x=0.90 maps to pixel 1919; x=0.05 clamps to pixel 0.
         mapper.Map(0.10, 0.0, out double leftX, out _);
         mapper.Map(0.90, 0.0, out double rightX, out _);
         mapper.Map(0.05, 0.0, out double clampedLeftX, out _);
@@ -133,8 +214,6 @@ public sealed class AreaMapperTests
     [Fact]
     public void LockAspectRatio_ShrinksExcessHeightCentered_WhenSubAreaIsTooTall()
     {
-        // On a 16:9 phone mapped to a 16:9 monitor, srcW=0.4 srcH=0.8 is twice as tall as target aspect.
-        // Effective height shrinks to 0.4 centered inside [0.1 .. 0.9] -> [0.3 .. 0.7].
         var mapper = new AreaMapper(
             new AreaMappingOptions(
                 SrcX: 0.2,
@@ -149,25 +228,6 @@ public sealed class AreaMapperTests
         Assert.Equal(0.3, mapper.EffectiveSrcY, precision: 4);
         Assert.Equal(0.4, mapper.EffectiveSrcW, precision: 4);
         Assert.Equal(0.4, mapper.EffectiveSrcH, precision: 4);
-    }
-
-    [Fact]
-    public void LockAspectRatio_With90DegreeRotation_ProducesExactTargetPhysicalAspect()
-    {
-        double phoneAspect = 16.0 / 9.0;
-        double targetAspect = 16.0 / 9.0;
-
-        var mapper = new AreaMapper(
-            new AreaMappingOptions(
-                LockAspectRatio: true,
-                PhoneAspectRatio: phoneAspect,
-                RotationDegrees: 90),
-            FullHd);
-
-        // Post-90-deg width corresponds to phone Y (EffectiveSrcH * 1),
-        // post-90-deg height corresponds to phone X (EffectiveSrcW * phoneAspect).
-        double rotatedPhysicalAspect = mapper.EffectiveSrcH / (mapper.EffectiveSrcW * phoneAspect);
-        Assert.Equal(targetAspect, rotatedPhysicalAspect, precision: 4);
     }
 
     [Fact]
@@ -225,13 +285,43 @@ public sealed class AreaMapperTests
 
     [Theory]
     [InlineData("""{"port": 0}""")]
-    [InlineData("""{"area": {"rotationDegrees": 45}}""")]
     [InlineData("""{"area": {"srcX": 0.6, "srcW": 0.6}}""")]
     [InlineData("""{"area": {"srcW": 0.0}}""")]
+    [InlineData("""{"area": {"useMm": true, "widthMm": 0}}""")]
+    [InlineData("""{"area": {"phoneWidthMm": -10}}""")]
     [InlineData("""{"targetRect": {"x": 0, "y": 0, "width": 0, "height": 100}}""")]
     public void ConfigLoader_RejectsInvalidConfigs(string invalidJson)
     {
         Assert.Throws<InvalidDataException>(() => ConfigLoader.ParseJson(invalidJson));
+    }
+
+    [Fact]
+    public void ConfigLoader_AcceptsArbitraryRotationAndPhysicalMmConfig()
+    {
+        const string json = """
+        {
+          "port": 5005,
+          "monitor": 0,
+          "area": {
+            "useMm": true,
+            "phoneWidthMm": 155.0,
+            "phoneHeightMm": 70.0,
+            "widthMm": 80.0,
+            "heightMm": 45.0,
+            "centerXMm": 77.5,
+            "centerYMm": 35.0,
+            "lockAspectRatio": true,
+            "rotationDegrees": 12.5
+          }
+        }
+        """;
+
+        ReceiverConfig cfg = ConfigLoader.ParseJson(json);
+
+        Assert.True(cfg.Area.UseMm);
+        Assert.Equal(80.0, cfg.Area.WidthMm, precision: 4);
+        Assert.Equal(45.0, cfg.Area.HeightMm, precision: 4);
+        Assert.Equal(12.5, cfg.Area.RotationDegrees, precision: 4);
     }
 
     [Fact]
@@ -264,20 +354,30 @@ public sealed class AreaMapperTests
                 },
                 debounceMs: 50);
 
-            // Write a valid sub-area update
+            // Write a valid physical mm + tilted rotation update
             var updated = new ReceiverConfig
             {
                 Monitor = 1,
-                Area = new AreaConfig { SrcX = 0.25, SrcY = 0.25, SrcW = 0.5, SrcH = 0.5, RotationDegrees = 180 },
+                Area = new AreaConfig
+                {
+                    UseMm = true,
+                    PhoneWidthMm = 155.0,
+                    PhoneHeightMm = 70.0,
+                    WidthMm = 80.0,
+                    HeightMm = 45.0,
+                    CenterXMm = 77.5,
+                    CenterYMm = 35.0,
+                    RotationDegrees = 15.0,
+                },
             };
             ConfigLoader.Save(configPath, updated);
 
             Assert.True(reloadedSignal.Wait(TimeSpan.FromSeconds(5)), "Timed out waiting for config hot reload.");
             Assert.NotNull(reloaded);
             Assert.Equal(1, reloaded!.Monitor);
-            Assert.Equal(0.25, reloaded.Area.SrcX, precision: 4);
-            Assert.Equal(0.5, reloaded.Area.SrcW, precision: 4);
-            Assert.Equal(180, reloaded.Area.RotationDegrees);
+            Assert.True(reloaded.Area.UseMm);
+            Assert.Equal(80.0, reloaded.Area.WidthMm, precision: 4);
+            Assert.Equal(15.0, reloaded.Area.RotationDegrees, precision: 4);
 
             // Write broken JSON and confirm onError fires without throwing
             File.WriteAllText(configPath, "{ invalid json");
@@ -300,10 +400,8 @@ public sealed class AreaMapperTests
         var initialMapper = new AreaMapper(new AreaMappingOptions(), fakeOutput.PrimaryMonitor);
         var controller = new TouchCursorController(fakeOutput, initialMapper);
 
-        // Center touch (0.5, 0.5) on full area -> (500, 500)
         controller.HandlePacket(new TouchPacket(TouchEventType.Down, 0, 32768, 32768, 100, 10));
 
-        // Hot-swap to right-half sub-area [0.5 .. 1.0]: center touch (0.5, 0.5) now maps to left edge x=0!
         var subMapper = new AreaMapper(
             new AreaMappingOptions(SrcX: 0.5, SrcY: 0.0, SrcW: 0.5, SrcH: 1.0),
             fakeOutput.PrimaryMonitor);

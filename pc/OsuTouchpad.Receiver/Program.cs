@@ -225,9 +225,17 @@ internal static class Program
                 ? $"osuPlayfield on mon[{monitor.Index}]"
                 : $"mon[{monitor.Index}]";
 
+        string areaDesc = mapper.UseMm
+            ? string.Create(
+                CultureInfo.InvariantCulture,
+                $"mm=({mapper.EffectiveWidth:F1}x{mapper.EffectiveHeight:F1} @ {mapper.CenterX:F1},{mapper.CenterY:F1} on {mapper.PhoneWidth:F1}x{mapper.PhoneHeight:F1})")
+            : string.Create(
+                CultureInfo.InvariantCulture,
+                $"src=({mapper.EffectiveSrcX:F3},{mapper.EffectiveSrcY:F3} {mapper.EffectiveSrcW:F3}x{mapper.EffectiveSrcH:F3})");
+
         return string.Create(
             CultureInfo.InvariantCulture,
-            $"src=({mapper.EffectiveSrcX:F3},{mapper.EffectiveSrcY:F3} {mapper.EffectiveSrcW:F3}x{mapper.EffectiveSrcH:F3}) -> {targetMode} ({t.X},{t.Y} {t.Width}x{t.Height}) | rot={mapper.RotationDegrees}deg | lockAspect={config.Area.LockAspectRatio} | invX={mapper.InvertX} invY={mapper.InvertY}");
+            $"{areaDesc} -> {targetMode} ({t.X},{t.Y} {t.Width}x{t.Height}) | rot={mapper.RotationDegrees:F1}deg | lockAspect={config.Area.LockAspectRatio} | invX={mapper.InvertX} invY={mapper.InvertY}");
     }
 
     private static string FormatFilterSummary(OneEuroFilterOptions options)
