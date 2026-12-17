@@ -1,7 +1,7 @@
 <Application x:Class="OsuTouchpad.Settings.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             StartupUri="MainWindow.xaml">
+             ShutdownMode="OnExplicitShutdown">
   <Application.Resources>
     <SolidColorBrush x:Key="BgRoot" Color="#0F1117" />
     <SolidColorBrush x:Key="BgCard" Color="#171B26" />

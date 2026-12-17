@@ -320,25 +320,28 @@ public sealed class CursorOutput : ICursorOutput
 }
 
 /// <summary>
-/// Routes touch packets from the first active pointer through [AreaMapper] and [OneEuroFilter2D]
-/// to [ICursorOutput]. Supports lock-free, allocation-free hot-swapping on config reload.
+/// Routes touch packets from the first active pointer through [AreaMapper], [RadialDeadzoneFilter],
+/// and [OneEuroFilter2D] to [ICursorOutput]. Supports lock-free, allocation-free hot-swapping on config reload.
 /// </summary>
 public sealed class TouchCursorController
 {
     private readonly ICursorOutput _cursorOutput;
     private AreaMapper? _mapper;
     private OneEuroFilter2D? _filter;
+    private RadialDeadzoneFilter? _deadzone;
     private int _activePointerId = -1;
 
     public TouchCursorController(
         ICursorOutput cursorOutput,
         AreaMapper? mapper = null,
-        OneEuroFilter2D? filter = null)
+        OneEuroFilter2D? filter = null,
+        RadialDeadzoneFilter? deadzone = null)
     {
         ArgumentNullException.ThrowIfNull(cursorOutput);
         _cursorOutput = cursorOutput;
         _mapper = mapper;
         _filter = filter;
+        _deadzone = deadzone;
     }
 
     public int ActivePointerId => _activePointerId;
@@ -346,6 +349,8 @@ public sealed class TouchCursorController
     public AreaMapper? CurrentMapper => Volatile.Read(ref _mapper);
 
     public OneEuroFilter2D? CurrentFilter => Volatile.Read(ref _filter);
+
+    public RadialDeadzoneFilter? CurrentDeadzone => Volatile.Read(ref _deadzone);
 
     public void UpdateMapper(AreaMapper mapper)
     {
@@ -358,9 +363,15 @@ public sealed class TouchCursorController
         Volatile.Write(ref _filter, filter);
     }
 
+    public void UpdateDeadzone(RadialDeadzoneFilter? deadzone)
+    {
+        Volatile.Write(ref _deadzone, deadzone);
+    }
+
     public void Reset()
     {
         _activePointerId = -1;
+        Volatile.Read(ref _deadzone)?.Reset();
         Volatile.Read(ref _filter)?.Reset();
     }
 
@@ -384,8 +395,8 @@ public sealed class TouchCursorController
                     _cursorOutput.RefreshMetrics();
                 }
 
-                // Always reset filter state on touch-down so cursor jumps directly with zero glide.
-                MoveMapped(in packet, resetFilter: true);
+                // Always reset deadzone and filter state on touch-down so cursor jumps directly with zero glide.
+                MoveMapped(in packet, resetFilters: true);
                 break;
 
             case TouchEventType.Move:
@@ -394,13 +405,14 @@ public sealed class TouchCursorController
                     return;
                 }
 
-                MoveMapped(in packet, resetFilter: false);
+                MoveMapped(in packet, resetFilters: false);
                 break;
 
             case TouchEventType.Up:
                 if (_activePointerId == packet.PointerId)
                 {
                     _activePointerId = -1;
+                    Volatile.Read(ref _deadzone)?.Reset();
                     Volatile.Read(ref _filter)?.Reset();
                 }
                 // Hold last position: intentionally send nothing on touch-up.
@@ -408,7 +420,7 @@ public sealed class TouchCursorController
         }
     }
 
-    private void MoveMapped(in TouchPacket packet, bool resetFilter)
+    private void MoveMapped(in TouchPacket packet, bool resetFilters)
     {
         double pixelX;
         double pixelY;
@@ -430,10 +442,21 @@ public sealed class TouchCursorController
             pixelY = primary.Y + packet.NormalizedY * Math.Max(0, primary.Height - 1);
         }
 
+        RadialDeadzoneFilter? deadzone = Volatile.Read(ref _deadzone);
+        if (deadzone is not null)
+        {
+            if (resetFilters)
+            {
+                deadzone.Reset();
+            }
+
+            deadzone.Filter(pixelX, pixelY, packet.TimestampMs, out pixelX, out pixelY);
+        }
+
         OneEuroFilter2D? filter = Volatile.Read(ref _filter);
         if (filter is not null)
         {
-            if (resetFilter)
+            if (resetFilters)
             {
                 filter.Reset();
             }

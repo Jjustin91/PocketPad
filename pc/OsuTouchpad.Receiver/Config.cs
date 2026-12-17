@@ -8,9 +8,11 @@ public sealed class ReceiverConfig
     public int Port { get; set; } = TcpServer.DefaultPort;
     public int Monitor { get; set; } = 0;
     public bool UseOsuPlayfield { get; set; } = false;
+    public bool MinimizeToTray { get; set; } = true;
     public TargetRectConfig? TargetRect { get; set; }
     public AreaConfig Area { get; set; } = new();
     public FilterConfig Filter { get; set; } = new();
+    public DeadzoneConfig Deadzone { get; set; } = new();
 
     public void Validate()
     {
@@ -32,6 +34,7 @@ public sealed class ReceiverConfig
 
         Area ??= new AreaConfig();
         Filter ??= new FilterConfig();
+        Deadzone ??= new DeadzoneConfig();
 
         if (!double.IsFinite(Area.RotationDegrees))
         {
@@ -98,6 +101,12 @@ public sealed class ReceiverConfig
             !double.IsFinite(Filter.Beta) || Filter.Beta < 0.0)
         {
             throw new InvalidDataException("config.filter requires minCutoff > 0, dCutoff > 0, and beta >= 0.");
+        }
+
+        if (!double.IsFinite(Deadzone.RadiusMm) || Deadzone.RadiusMm < 0.0 ||
+            !double.IsFinite(Deadzone.ReleaseSpeedPxPerSec) || Deadzone.ReleaseSpeedPxPerSec < 0.0)
+        {
+            throw new InvalidDataException("config.deadzone requires radiusMm >= 0 and releaseSpeedPxPerSec >= 0.");
         }
     }
 
@@ -183,6 +192,31 @@ public sealed class ReceiverConfig
 
         return new OneEuroFilter2D(options);
     }
+
+    public RadialDeadzoneFilter CreateDeadzone(AreaMapper mapper)
+    {
+        ArgumentNullException.ThrowIfNull(mapper);
+
+        // Convert physical phone mm radius to mapped screen pixels using the active area's px/mm scale.
+        double activeWidthMm = mapper.UseMm
+            ? mapper.EffectiveWidth
+            : Math.Max(1.0, mapper.EffectiveSrcW * Area.PhoneWidthMm);
+        double activeHeightMm = mapper.UseMm
+            ? mapper.EffectiveHeight
+            : Math.Max(1.0, mapper.EffectiveSrcH * Area.PhoneHeightMm);
+
+        double pxPerMmX = mapper.TargetRect.Width / Math.Max(0.1, activeWidthMm);
+        double pxPerMmY = mapper.TargetRect.Height / Math.Max(0.1, activeHeightMm);
+        double avgPxPerMm = 0.5 * (pxPerMmX + pxPerMmY);
+        double radiusPx = Deadzone.RadiusMm * avgPxPerMm;
+
+        var options = new RadialDeadzoneOptions(
+            Enabled: Deadzone.Enabled && Deadzone.RadiusMm > 0.0,
+            RadiusPx: radiusPx,
+            ReleaseSpeedPxPerSec: Deadzone.ReleaseSpeedPxPerSec);
+
+        return new RadialDeadzoneFilter(options);
+    }
 }
 
 public sealed class TargetRectConfig
@@ -220,6 +254,13 @@ public sealed class FilterConfig
     public double MinCutoff { get; set; } = 1.5;
     public double Beta { get; set; } = 0.05;
     public double DCutoff { get; set; } = 1.0;
+}
+
+public sealed class DeadzoneConfig
+{
+    public bool Enabled { get; set; } = true;
+    public double RadiusMm { get; set; } = 0.4;
+    public double ReleaseSpeedPxPerSec { get; set; } = 1200.0;
 }
 
 public static class ConfigLoader
@@ -267,6 +308,13 @@ public static class ConfigLoader
             }
 
             dir = dir.Parent;
+        }
+
+        // When running installed standalone (e.g. Program Files or dist/), store config in %APPDATA%\PocketPad\config.json.
+        string appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+        if (!string.IsNullOrWhiteSpace(appData))
+        {
+            return Path.GetFullPath(Path.Combine(appData, "PocketPad", "config.json"));
         }
 
         return Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "config.json"));

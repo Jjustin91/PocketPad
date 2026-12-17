@@ -2,19 +2,20 @@
   "port": 5005,
   "monitor": 0,
   "useOsuPlayfield": false,
+  "minimizeToTray": true,
   "targetRect": null,
   "area": {
     "useMm": true,
     "phoneWidthMm": 160,
     "phoneHeightMm": 74,
-    "widthMm": 30,
-    "heightMm": 16.88,
-    "centerXMm": 132.54,
+    "widthMm": 40,
+    "heightMm": 22.5,
+    "centerXMm": 121.45,
     "centerYMm": 37,
-    "srcX": 0.7346,
-    "srcY": 0.3859,
-    "srcW": 0.1875,
-    "srcH": 0.2281,
+    "srcX": 0.6341,
+    "srcY": 0.348,
+    "srcW": 0.25,
+    "srcH": 0.3041,
     "lockAspectRatio": true,
     "phoneAspectRatio": null,
     "rotationDegrees": 0,
@@ -23,8 +24,13 @@
   },
   "filter": {
     "enabled": true,
-    "minCutoff": 0.2,
-    "beta": 0.1,
-    "dCutoff": 0.2
+    "minCutoff": 8,
+    "beta": 0.2,
+    "dCutoff": 5
+  },
+  "deadzone": {
+    "enabled": true,
+    "radiusMm": 0.6,
+    "releaseSpeedPxPerSec": 1200
   }
 }

@@ -1,0 +1,2 @@
+c:\Users\jonat\Documents\osu-touchpad\dist\PocketPad-win-x64\OsuTouchpad.Receiver.runtimeconfig.json
+c:\Users\jonat\Documents\osu-touchpad\dist\PocketPad-win-x64\PocketPad.exe

@@ -46,9 +46,10 @@ internal static class Program
             out MonitorInfo initialMonitor,
             out bool initialMonitorFallback);
         OneEuroFilter2D initialFilter = initialConfig.CreateFilter(forceDisableFilter);
+        RadialDeadzoneFilter initialDeadzone = initialConfig.CreateDeadzone(initialMapper);
 
         TouchCursorController? cursorController = enableCursor
-            ? new TouchCursorController(cursorOutput, initialMapper, initialFilter)
+            ? new TouchCursorController(cursorOutput, initialMapper, initialFilter, initialDeadzone)
             : null;
 
         var diagnostics = new ReceiverDiagnostics();
@@ -74,11 +75,13 @@ internal static class Program
                     out MonitorInfo selectedMonitor,
                     out bool monitorFallback);
                 OneEuroFilter2D updatedFilter = updatedConfig.CreateFilter(forceDisableFilter);
+                RadialDeadzoneFilter updatedDeadzone = updatedConfig.CreateDeadzone(updatedMapper);
 
                 cursorController?.UpdateMapper(updatedMapper);
                 cursorController?.UpdateFilter(updatedFilter);
+                cursorController?.UpdateDeadzone(updatedDeadzone);
 
-                Console.WriteLine($"[Config] Reloaded: {FormatMappingSummary(updatedConfig, updatedMapper, selectedMonitor)} | {FormatFilterSummary(updatedFilter.Options)}");
+                Console.WriteLine($"[Config] Reloaded: {FormatMappingSummary(updatedConfig, updatedMapper, selectedMonitor)} | {FormatFilterSummary(updatedFilter.Options)} | {FormatDeadzoneSummary(updatedConfig.Deadzone, updatedDeadzone.Options)}");
                 if (monitorFallback)
                 {
                     Console.WriteLine($"[Config] Warning: monitor index {updatedConfig.Monitor} not found; using [{selectedMonitor.Index}] {selectedMonitor.DeviceName}.");
@@ -136,7 +139,7 @@ internal static class Program
 
         ScreenRect vd = cursorOutput.VirtualDesktop;
 
-        Console.WriteLine($"osu! Touchpad Receiver listening on {IPAddress.Loopback}:{server.BoundPort}");
+        Console.WriteLine($"PocketPad Receiver listening on {IPAddress.Loopback}:{server.BoundPort}");
         Console.WriteLine($"Config: {configWatcher.ConfigPath} (hot-reload active)");
         Console.WriteLine($"Virtual desktop: ({vd.X}, {vd.Y}) {vd.Width}x{vd.Height}");
         Console.WriteLine("Monitors:");
@@ -148,6 +151,7 @@ internal static class Program
 
         Console.WriteLine($"Active mapping: {FormatMappingSummary(initialConfig, initialMapper, initialMonitor)}");
         Console.WriteLine($"Smoothing:      {FormatFilterSummary(initialFilter.Options)}");
+        Console.WriteLine($"Deadzone:       {FormatDeadzoneSummary(initialConfig.Deadzone, initialDeadzone.Options)}");
         if (initialMonitorFallback)
         {
             Console.WriteLine($"Warning: monitor index {initialConfig.Monitor} not found; using [{initialMonitor.Index}] {initialMonitor.DeviceName}.");
@@ -242,12 +246,28 @@ internal static class Program
     {
         if (!options.Enabled)
         {
-            return "OneEuroFilter OFF";
+            return "Smoothing Filter OFF";
         }
 
         return string.Create(
             CultureInfo.InvariantCulture,
-            $"OneEuroFilter ON (minCutoff={options.MinCutoff:F2}, beta={options.Beta:F3}, dCutoff={options.DCutoff:F2})");
+            $"Smoothing Filter ON (minCutoff={options.MinCutoff:F2}, beta={options.Beta:F3}, dCutoff={options.DCutoff:F2})");
+    }
+
+    private static string FormatDeadzoneSummary(DeadzoneConfig cfg, RadialDeadzoneOptions options)
+    {
+        if (!options.Enabled || options.RadiusPx <= 0.0)
+        {
+            return "PinpointDeadzone OFF";
+        }
+
+        string release = options.ReleaseSpeedPxPerSec > 0.0
+            ? string.Create(CultureInfo.InvariantCulture, $"release={options.ReleaseSpeedPxPerSec:F0} px/s")
+            : "fixed leash";
+
+        return string.Create(
+            CultureInfo.InvariantCulture,
+            $"PinpointDeadzone ON (radius={cfg.RadiusMm:F2} mm ≈ {options.RadiusPx:F1} px, {release})");
     }
 
     private static bool DrainLogQueue(PacketRingBuffer? queue)

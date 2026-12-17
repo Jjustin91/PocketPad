@@ -1,8 +1,13 @@
 {
   "version": 2,
-  "dgSpecHash": "epzmMD4R2Z8=",
+  "dgSpecHash": "3KIb868NEwI=",
   "success": true,
-  "projectFilePath": "C:\\Users\\jonat\\Documents\\osu-touchpad\\pc\\OsuTouchpad.Receiver\\OsuTouchpad.Receiver.csproj",
-  "expectedPackageFiles": [],
+  "projectFilePath": "c:\\Users\\jonat\\Documents\\osu-touchpad\\pc\\OsuTouchpad.Receiver\\OsuTouchpad.Receiver.csproj",
+  "expectedPackageFiles": [
+    "C:\\Users\\jonat\\.nuget\\packages\\microsoft.net.illink.tasks\\8.0.34\\microsoft.net.illink.tasks.8.0.34.nupkg.sha512",
+    "C:\\Users\\jonat\\.nuget\\packages\\microsoft.netcore.app.runtime.win-x64\\8.0.34\\microsoft.netcore.app.runtime.win-x64.8.0.34.nupkg.sha512",
+    "C:\\Users\\jonat\\.nuget\\packages\\microsoft.windowsdesktop.app.runtime.win-x64\\8.0.34\\microsoft.windowsdesktop.app.runtime.win-x64.8.0.34.nupkg.sha512",
+    "C:\\Users\\jonat\\.nuget\\packages\\microsoft.aspnetcore.app.runtime.win-x64\\8.0.34\\microsoft.aspnetcore.app.runtime.win-x64.8.0.34.nupkg.sha512"
+  ],
   "logs": []
 }

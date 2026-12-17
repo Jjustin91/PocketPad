@@ -10,12 +10,14 @@
 using System;
 using System.Reflection;
 
-[assembly: System.Reflection.AssemblyCompanyAttribute("OsuTouchpad.Settings")]
+[assembly: System.Reflection.AssemblyCompanyAttribute("PocketPad")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Release")]
+[assembly: System.Reflection.AssemblyDescriptionAttribute("Low-latency USB absolute touchpad receiver and OpenTabletDriver-style area editor" +
+    "")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+2bd596c0e8e0698b8fb2409524e494b5f12b972d")]
-[assembly: System.Reflection.AssemblyProductAttribute("OsuTouchpad.Settings")]
-[assembly: System.Reflection.AssemblyTitleAttribute("OsuTouchpad.Settings")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+2948bfeed979ff1674aed461eb145ff71e9164fc")]
+[assembly: System.Reflection.AssemblyProductAttribute("PocketPad")]
+[assembly: System.Reflection.AssemblyTitleAttribute("PocketPad")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
 [assembly: System.Runtime.Versioning.TargetPlatformAttribute("Windows7.0")]
 [assembly: System.Runtime.Versioning.SupportedOSPlatformAttribute("Windows7.0")]

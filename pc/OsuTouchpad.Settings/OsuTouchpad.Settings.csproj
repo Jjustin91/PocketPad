@@ -3,12 +3,30 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0-windows</TargetFramework>
+    <AssemblyName>PocketPad</AssemblyName>
+    <Product>PocketPad</Product>
+    <Version>1.0.0</Version>
+    <Description>Low-latency USB absolute touchpad receiver and OpenTabletDriver-style area editor</Description>
     <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <RootNamespace>OsuTouchpad.Settings</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\pocketpad.ico</ApplicationIcon>
+    <!-- WPF handles PerMonitorV2 via app.manifest; WinForms is only used for NotifyIcon -->
+    <NoWarn>$(NoWarn);WFAC010</NoWarn>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\pocketpad-logo.png" />
+    <Resource Include="Assets\pocketpad.ico" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\OsuTouchpad.Receiver\OsuTouchpad.Receiver.csproj" />

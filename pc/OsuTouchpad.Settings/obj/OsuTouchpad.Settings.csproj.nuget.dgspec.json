@@ -1,20 +1,20 @@
 {
   "format": 1,
   "restore": {
-    "C:\\Users\\jonat\\Documents\\osu-touchpad\\pc\\OsuTouchpad.Settings\\OsuTouchpad.Settings.csproj": {}
+    "c:\\Users\\jonat\\Documents\\osu-touchpad\\pc\\OsuTouchpad.Settings\\OsuTouchpad.Settings.csproj": {}
   },
   "projects": {
-    "C:\\Users\\jonat\\Documents\\osu-touchpad\\pc\\OsuTouchpad.Receiver\\OsuTouchpad.Receiver.csproj": {
+    "c:\\Users\\jonat\\Documents\\osu-touchpad\\pc\\OsuTouchpad.Receiver\\OsuTouchpad.Receiver.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "C:\\Users\\jonat\\Documents\\osu-touchpad\\pc\\OsuTouchpad.Receiver\\OsuTouchpad.Receiver.csproj",
+        "projectUniqueName": "c:\\Users\\jonat\\Documents\\osu-touchpad\\pc\\OsuTouchpad.Receiver\\OsuTouchpad.Receiver.csproj",
         "projectName": "OsuTouchpad.Receiver",
-        "projectPath": "C:\\Users\\jonat\\Documents\\osu-touchpad\\pc\\OsuTouchpad.Receiver\\OsuTouchpad.Receiver.csproj",
+        "projectPath": "c:\\Users\\jonat\\Documents\\osu-touchpad\\pc\\OsuTouchpad.Receiver\\OsuTouchpad.Receiver.csproj",
         "packagesPath": "C:\\Users\\jonat\\.nuget\\packages\\",
-        "outputPath": "C:\\Users\\jonat\\Documents\\osu-touchpad\\pc\\OsuTouchpad.Receiver\\obj\\",
+        "outputPath": "c:\\Users\\jonat\\Documents\\osu-touchpad\\pc\\OsuTouchpad.Receiver\\obj\\",
         "projectStyle": "PackageReference",
         "configFilePaths": [
-          "C:\\Users\\jonat\\AppData\\Roaming\\NuGet\\NuGet.Config"
+          "C:\\Users\\jonat\\.gemini\\antigravity\\brain\\c715d9fa-206e-4a7d-be89-57e57f6b4163\\scratch\\nuget.config"
         ],
         "originalTargetFrameworks": [
           "net8.0"
@@ -42,6 +42,14 @@
       "frameworks": {
         "net8.0": {
           "targetAlias": "net8.0",
+          "dependencies": {
+            "Microsoft.NET.ILLink.Tasks": {
+              "suppressParent": "All",
+              "target": "Package",
+              "version": "[8.0.34, )",
+              "autoReferenced": true
+            }
+          },
           "imports": [
             "net461",
             "net462",
@@ -53,6 +61,20 @@
           ],
           "assetTargetFallback": true,
           "warn": true,
+          "downloadDependencies": [
+            {
+              "name": "Microsoft.AspNetCore.App.Runtime.win-x64",
+              "version": "[8.0.34, 8.0.34]"
+            },
+            {
+              "name": "Microsoft.NETCore.App.Runtime.win-x64",
+              "version": "[8.0.34, 8.0.34]"
+            },
+            {
+              "name": "Microsoft.WindowsDesktop.App.Runtime.win-x64",
+              "version": "[8.0.34, 8.0.34]"
+            }
+          ],
           "frameworkReferences": {
             "Microsoft.NETCore.App": {
               "privateAssets": "all"
@@ -60,19 +82,24 @@
           },
           "runtimeIdentifierGraphPath": "C:\\Program Files\\dotnet\\sdk\\8.0.428/PortableRuntimeIdentifierGraph.json"
         }
+      },
+      "runtimes": {
+        "win-x64": {
+          "#import": []
+        }
       }
     },
-    "C:\\Users\\jonat\\Documents\\osu-touchpad\\pc\\OsuTouchpad.Settings\\OsuTouchpad.Settings.csproj": {
+    "c:\\Users\\jonat\\Documents\\osu-touchpad\\pc\\OsuTouchpad.Settings\\OsuTouchpad.Settings.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "C:\\Users\\jonat\\Documents\\osu-touchpad\\pc\\OsuTouchpad.Settings\\OsuTouchpad.Settings.csproj",
-        "projectName": "OsuTouchpad.Settings",
-        "projectPath": "C:\\Users\\jonat\\Documents\\osu-touchpad\\pc\\OsuTouchpad.Settings\\OsuTouchpad.Settings.csproj",
+        "projectUniqueName": "c:\\Users\\jonat\\Documents\\osu-touchpad\\pc\\OsuTouchpad.Settings\\OsuTouchpad.Settings.csproj",
+        "projectName": "PocketPad",
+        "projectPath": "c:\\Users\\jonat\\Documents\\osu-touchpad\\pc\\OsuTouchpad.Settings\\OsuTouchpad.Settings.csproj",
         "packagesPath": "C:\\Users\\jonat\\.nuget\\packages\\",
-        "outputPath": "C:\\Users\\jonat\\Documents\\osu-touchpad\\pc\\OsuTouchpad.Settings\\obj\\",
+        "outputPath": "c:\\Users\\jonat\\Documents\\osu-touchpad\\pc\\OsuTouchpad.Settings\\obj\\",
         "projectStyle": "PackageReference",
         "configFilePaths": [
-          "C:\\Users\\jonat\\AppData\\Roaming\\NuGet\\NuGet.Config"
+          "C:\\Users\\jonat\\.gemini\\antigravity\\brain\\c715d9fa-206e-4a7d-be89-57e57f6b4163\\scratch\\nuget.config"
         ],
         "originalTargetFrameworks": [
           "net8.0-windows"
@@ -84,8 +111,8 @@
           "net8.0-windows7.0": {
             "targetAlias": "net8.0-windows",
             "projectReferences": {
-              "C:\\Users\\jonat\\Documents\\osu-touchpad\\pc\\OsuTouchpad.Receiver\\OsuTouchpad.Receiver.csproj": {
-                "projectPath": "C:\\Users\\jonat\\Documents\\osu-touchpad\\pc\\OsuTouchpad.Receiver\\OsuTouchpad.Receiver.csproj"
+              "c:\\Users\\jonat\\Documents\\osu-touchpad\\pc\\OsuTouchpad.Receiver\\OsuTouchpad.Receiver.csproj": {
+                "projectPath": "c:\\Users\\jonat\\Documents\\osu-touchpad\\pc\\OsuTouchpad.Receiver\\OsuTouchpad.Receiver.csproj"
               }
             }
           }
@@ -104,6 +131,14 @@
       "frameworks": {
         "net8.0-windows7.0": {
           "targetAlias": "net8.0-windows",
+          "dependencies": {
+            "Microsoft.NET.ILLink.Tasks": {
+              "suppressParent": "All",
+              "target": "Package",
+              "version": "[8.0.34, )",
+              "autoReferenced": true
+            }
+          },
           "imports": [
             "net461",
             "net462",
@@ -115,15 +150,34 @@
           ],
           "assetTargetFallback": true,
           "warn": true,
+          "downloadDependencies": [
+            {
+              "name": "Microsoft.AspNetCore.App.Runtime.win-x64",
+              "version": "[8.0.34, 8.0.34]"
+            },
+            {
+              "name": "Microsoft.NETCore.App.Runtime.win-x64",
+              "version": "[8.0.34, 8.0.34]"
+            },
+            {
+              "name": "Microsoft.WindowsDesktop.App.Runtime.win-x64",
+              "version": "[8.0.34, 8.0.34]"
+            }
+          ],
           "frameworkReferences": {
             "Microsoft.NETCore.App": {
               "privateAssets": "all"
             },
-            "Microsoft.WindowsDesktop.App.WPF": {
+            "Microsoft.WindowsDesktop.App": {
               "privateAssets": "none"
             }
           },
           "runtimeIdentifierGraphPath": "C:\\Program Files\\dotnet\\sdk\\8.0.428/PortableRuntimeIdentifierGraph.json"
+        }
+      },
+      "runtimes": {
+        "win-x64": {
+          "#import": []
         }
       }
     }
