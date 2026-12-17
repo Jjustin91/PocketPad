@@ -202,6 +202,7 @@ public sealed class TcpServer : IDisposable
         {
             client.NoDelay = true;
             client.ReceiveBufferSize = 65536;
+            EnableTcpKeepAlive(client.Client);
 
             _onClientConnected?.Invoke(client.Client.RemoteEndPoint);
 
@@ -257,6 +258,25 @@ public sealed class TcpServer : IDisposable
 
             client.Dispose();
             _onClientDisconnected?.Invoke(disconnectReason);
+        }
+    }
+
+    private static void EnableTcpKeepAlive(Socket socket)
+    {
+        try
+        {
+            socket.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.KeepAlive, true);
+            socket.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveTime, 3);
+            socket.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveInterval, 1);
+            socket.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveRetryCount, 3);
+        }
+        catch (SocketException)
+        {
+            // Keepalive tuning is best-effort; ignore if unsupported on host platform.
+        }
+        catch (PlatformNotSupportedException)
+        {
+            // Ignore on platforms without per-socket keepalive intervals.
         }
     }
 }

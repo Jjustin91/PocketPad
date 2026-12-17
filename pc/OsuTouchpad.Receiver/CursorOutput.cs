@@ -320,25 +320,32 @@ public sealed class CursorOutput : ICursorOutput
 }
 
 /// <summary>
-/// Routes touch packets from the first active pointer through the active [AreaMapper] to [ICursorOutput].
-/// Supports lock-free, allocation-free hot-swapping of AreaMapper on config reload.
+/// Routes touch packets from the first active pointer through [AreaMapper] and [OneEuroFilter2D]
+/// to [ICursorOutput]. Supports lock-free, allocation-free hot-swapping on config reload.
 /// </summary>
 public sealed class TouchCursorController
 {
     private readonly ICursorOutput _cursorOutput;
     private AreaMapper? _mapper;
+    private OneEuroFilter2D? _filter;
     private int _activePointerId = -1;
 
-    public TouchCursorController(ICursorOutput cursorOutput, AreaMapper? mapper = null)
+    public TouchCursorController(
+        ICursorOutput cursorOutput,
+        AreaMapper? mapper = null,
+        OneEuroFilter2D? filter = null)
     {
         ArgumentNullException.ThrowIfNull(cursorOutput);
         _cursorOutput = cursorOutput;
         _mapper = mapper;
+        _filter = filter;
     }
 
     public int ActivePointerId => _activePointerId;
 
     public AreaMapper? CurrentMapper => Volatile.Read(ref _mapper);
+
+    public OneEuroFilter2D? CurrentFilter => Volatile.Read(ref _filter);
 
     public void UpdateMapper(AreaMapper mapper)
     {
@@ -346,9 +353,15 @@ public sealed class TouchCursorController
         Volatile.Write(ref _mapper, mapper);
     }
 
+    public void UpdateFilter(OneEuroFilter2D? filter)
+    {
+        Volatile.Write(ref _filter, filter);
+    }
+
     public void Reset()
     {
         _activePointerId = -1;
+        Volatile.Read(ref _filter)?.Reset();
     }
 
     public void HandlePacket(in TouchPacket packet)
@@ -371,7 +384,8 @@ public sealed class TouchCursorController
                     _cursorOutput.RefreshMetrics();
                 }
 
-                MoveMapped(in packet);
+                // Always reset filter state on touch-down so cursor jumps directly with zero glide.
+                MoveMapped(in packet, resetFilter: true);
                 break;
 
             case TouchEventType.Move:
@@ -380,37 +394,53 @@ public sealed class TouchCursorController
                     return;
                 }
 
-                MoveMapped(in packet);
+                MoveMapped(in packet, resetFilter: false);
                 break;
 
             case TouchEventType.Up:
                 if (_activePointerId == packet.PointerId)
                 {
                     _activePointerId = -1;
+                    Volatile.Read(ref _filter)?.Reset();
                 }
                 // Hold last position: intentionally send nothing on touch-up.
                 break;
         }
     }
 
-    private void MoveMapped(in TouchPacket packet)
+    private void MoveMapped(in TouchPacket packet, bool resetFilter)
     {
+        double pixelX;
+        double pixelY;
+
         AreaMapper? mapper = Volatile.Read(ref _mapper);
         if (mapper is not null)
         {
-            mapper.Map(packet.NormalizedX, packet.NormalizedY, out double pixelX, out double pixelY);
-            _cursorOutput.MoveToPixel(pixelX, pixelY);
-            return;
+            mapper.Map(packet.NormalizedX, packet.NormalizedY, out pixelX, out pixelY);
         }
-
-        ScreenRect primary = _cursorOutput.PrimaryMonitor;
-        if (primary.Width <= 0 || primary.Height <= 0)
+        else
         {
-            return;
+            ScreenRect primary = _cursorOutput.PrimaryMonitor;
+            if (primary.Width <= 0 || primary.Height <= 0)
+            {
+                return;
+            }
+
+            pixelX = primary.X + packet.NormalizedX * Math.Max(0, primary.Width - 1);
+            pixelY = primary.Y + packet.NormalizedY * Math.Max(0, primary.Height - 1);
         }
 
-        double fallbackX = primary.X + packet.NormalizedX * Math.Max(0, primary.Width - 1);
-        double fallbackY = primary.Y + packet.NormalizedY * Math.Max(0, primary.Height - 1);
-        _cursorOutput.MoveToPixel(fallbackX, fallbackY);
+        OneEuroFilter2D? filter = Volatile.Read(ref _filter);
+        if (filter is not null)
+        {
+            if (resetFilter)
+            {
+                filter.Reset();
+            }
+
+            filter.Filter(pixelX, pixelY, packet.TimestampMs, out pixelX, out pixelY);
+        }
+
+        _cursorOutput.MoveToPixel(pixelX, pixelY);
     }
 }

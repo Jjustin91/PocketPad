@@ -4,10 +4,10 @@
   "useOsuPlayfield": false,
   "targetRect": null,
   "area": {
-    "srcX": 0.0,
-    "srcY": 0.0,
-    "srcW": 1.0,
-    "srcH": 1.0,
+    "srcX": 0.25,
+    "srcY": 0.25,
+    "srcW": 0.5,
+    "srcH": 0.5,
     "lockAspectRatio": false,
     "phoneAspectRatio": null,
     "rotationDegrees": 0,
@@ -15,7 +15,7 @@
     "invertY": false
   },
   "filter": {
-    "enabled": false,
+    "enabled": true,
     "minCutoff": 1.5,
     "beta": 0.05,
     "dCutoff": 1.0

@@ -142,6 +142,17 @@ public sealed class ReceiverConfig
 
         return new AreaMapper(options, targetRect, defaultPhoneAspect);
     }
+
+    public OneEuroFilter2D CreateFilter(bool forceDisable = false)
+    {
+        var options = new OneEuroFilterOptions(
+            Enabled: !forceDisable && Filter.Enabled,
+            MinCutoff: Filter.MinCutoff,
+            Beta: Filter.Beta,
+            DCutoff: Filter.DCutoff);
+
+        return new OneEuroFilter2D(options);
+    }
 }
 
 public sealed class TargetRectConfig
@@ -167,7 +178,7 @@ public sealed class AreaConfig
 
 public sealed class FilterConfig
 {
-    public bool Enabled { get; set; } = false;
+    public bool Enabled { get; set; } = true;
     public double MinCutoff { get; set; } = 1.5;
     public double Beta { get; set; } = 0.05;
     public double DCutoff { get; set; } = 1.0;

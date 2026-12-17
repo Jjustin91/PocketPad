@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("OsuTouchpad.Tests")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+631f1c99a92e2457fc410751a66594360dc1aa95")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+5f29d2fafda3ba35f2b7e60f2ee776fdf653090c")]
 [assembly: System.Reflection.AssemblyProductAttribute("OsuTouchpad.Tests")]
 [assembly: System.Reflection.AssemblyTitleAttribute("OsuTouchpad.Tests")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
